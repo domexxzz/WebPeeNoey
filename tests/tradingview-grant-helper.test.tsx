@@ -38,8 +38,11 @@ describe("TradingViewGrantHelper", () => {
     expect(html).toContain("YeepY_YeepY");
     expect(html).toContain('href="https://www.tradingview.com/u/YeepY_YeepY/"');
     expect(html).toContain('href="https://www.tradingview.com/script/abc123/"');
-    // วันหมดอายุที่ต้องใส่ใน TradingView (เวลาไทย: 4 พ.ย. 18:05)
-    expect(html).toMatch(/4 พ\.ย\.|04\/11|2569/);
+    // วันหมดอายุที่ต้องใส่ใน TradingView (เวลาไทย 4 พ.ย. 18:05) — ต้องมีปี ค.ศ. ด้วย
+    // TradingView ใช้ปี ค.ศ. ถ้าโชว์แต่ "2569" แอดมินกรอกปีผิดได้ (เจอจริง 26 พ.ย. 2569)
+    expect(html).toContain("2026-11-04");
+    expect(html).toContain("18:05");
+    expect(html).toContain("4 พ.ย. 2569");
     expect(html).toContain("ติ๊ก");
   });
 

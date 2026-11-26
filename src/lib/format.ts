@@ -8,6 +8,14 @@ export function formatDateTime(date: Date): string {
   return new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short", timeZone: TIME_ZONE }).format(date);
 }
 
+/**
+ * วัน-เวลาแบบปี ค.ศ. (เวลาไทย) เช่น "2026-12-26, 09:02"
+ * ใช้ตอนต้องกรอกวันลงระบบต่างประเทศที่ไม่รู้จักปี พ.ศ. — 26 พ.ย. 2569 แอดมินเกือบกรอกปี 2569 ลงช่องวันหมดอายุของ TradingView
+ */
+export function formatGregorianDateTime(date: Date): string {
+  return new Intl.DateTimeFormat("en-CA", { dateStyle: "short", timeStyle: "short", hour12: false, timeZone: TIME_ZONE }).format(date);
+}
+
 export function formatDate(date: Date): string {
   return new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeZone: TIME_ZONE }).format(date);
 }

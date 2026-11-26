@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Check, Copy, ExternalLink, TriangleAlert } from "lucide-react";
-import { formatDateTime } from "@/lib/format";
+import { formatDateTime, formatGregorianDateTime } from "@/lib/format";
 import { tradingViewProfileUrl } from "@/lib/admin/tradingview-access";
 
 interface TradingViewGrantHelperProps {
@@ -53,7 +53,9 @@ export function TradingViewGrantHelper({ username, periodEnd, scriptAccessUrl }:
         </button>
       </div>
       <p className="text-fg-subtle">
-        ใส่วันหมดอายุใน TradingView เป็น <span className="text-fg">{formatDateTime(periodEnd)}</span> เพื่อให้ตัดสิทธิ์เองเมื่อครบกำหนด
+        ใส่วันหมดอายุใน TradingView เป็น <span className="font-mono text-fg">{formatGregorianDateTime(periodEnd)}</span> เพื่อให้ตัดสิทธิ์เองเมื่อครบกำหนด
+        <br />
+        <span className="text-fg-subtle">(= {formatDateTime(periodEnd)} — TradingView ใช้ปี ค.ศ. ห้ามกรอกปี พ.ศ.)</span>
       </p>
       <div className="flex flex-wrap gap-x-3 gap-y-1">
         {profileUrl && (
