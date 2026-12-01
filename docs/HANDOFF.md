@@ -242,7 +242,11 @@
 - `src/components/admin/tradingview-grant-helper.tsx` (client): ปุ่มคัดลอกชื่อผู้ใช้, ลิงก์เปิดโปรไฟล์เช็กว่าชื่อมีจริง, ลิงก์หน้าสคริปต์ (ถ้าตั้ง `NEXT_PUBLIC_TRADINGVIEW_SCRIPT_URL`), บอกวันหมดอายุที่ควรใส่ใน TradingView (= `currentPeriodEnd` → TradingView ตัดสิทธิ์เองเมื่อครบ ไม่ต้องกลับมาลบมือ) และเตือนว่าติ๊กหลังเพิ่มชื่อจริงแล้วเท่านั้น; ไม่มีชื่อผู้ใช้ = เตือนสีส้มแทน
 - แสดงใน `ProvisioningPanel` (ใช้ทั้งหน้า `/admin/members/[id]`, `/admin/orders/[id]`, `/admin/broker-claims/[id]` — props เพิ่ม `tradingViewUsername` และใช้ `subscription.currentPeriodEnd`)
 - env ใหม่ `NEXT_PUBLIC_TRADINGVIEW_SCRIPT_URL` (render.yaml, .env.example, หน้าสถานะ) — ยังไม่ได้ตั้งค่าบน Render
-- **ค้าง (งานของเจ้าของ):** เพิ่ม `YeepY_YeepY` และ `Anekevchul` ในรายการ Invite-only ของสคริปต์ พร้อมใส่วันหมดอายุ 4 พ.ย. 18:05 และ 6 พ.ย. 10:48 — และยืนยันว่า `auranovabullion` เป็นบัญชีของเจ้าของเอง
+- **แก้ข้อมูลเดิม (1 ธ.ค. 2569):** ข้อความด้านล่างที่ว่าสองคนนี้ "ไม่อยู่ในรายการ" **ไม่ถูกต้องแล้ว**
+  ตรวจกับ TradingView ด้วย `npm run tv:verify -- --user <ชื่อ>` พบว่าทั้งคู่ถูกเพิ่มจริงตั้งแต่ 30 ต.ค. 2569
+  (`anekevchul` หมดอายุ 6 พ.ย., `YeepY_YeepY` หมดอายุ 4 พ.ย. — TradingView ตัดสิทธิ์เองตามวันที่ตั้งไว้ ถูกต้องแล้ว)
+  หมายเหตุ: TradingView เก็บชื่อผู้ใช้เป็นตัวพิมพ์เล็ก (`anekevchul`) ขณะที่ฐานข้อมูลเราเก็บ `Anekevchul`
+- **(ข้อมูลเดิม ณ 30 ต.ค.)** เพิ่ม `YeepY_YeepY` และ `Anekevchul` ในรายการ Invite-only ของสคริปต์ พร้อมใส่วันหมดอายุ 4 พ.ย. 18:05 และ 6 พ.ย. 10:48 — และยืนยันว่า `auranovabullion` เป็นบัญชีของเจ้าของเอง
 
 ## เซสชัน: ตรวจระบบเปิดสิทธิ์อินดิเคเตอร์ + ปิดคำขอทดสอบที่ค้างคิว
 **วันที่:** 30 ตุลาคม 2026  
