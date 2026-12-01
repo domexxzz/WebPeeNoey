@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { generateSecureToken, hashToken } from "@/lib/security";
 import { sendPasswordResetEmail } from "@/lib/email";
+import { sendAdminTelegram } from "@/lib/notify/telegram";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { rateLimitIp } from "@/lib/request";
 
@@ -67,8 +68,18 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    // ส่งอีเมล
-    await sendPasswordResetEmail(email, token);
+    // ส่งอีเมล — ถ้าส่งไม่ออกต้องดังเข้ากลุ่มแอดมิน ไม่ใช่เงียบแล้วปล่อยลูกค้ารอลิงก์ที่ไม่มีวันมา
+    // (ข้อความที่ตอบกลับผู้ใช้ยังเหมือนเดิมทุกกรณี เพื่อไม่ให้เดาได้ว่าอีเมลไหนมีบัญชี)
+    const sent = await sendPasswordResetEmail(email, token);
+    if (!sent) {
+      const [name, domain = ""] = email.split("@");
+      console.error("[Forgot Password] ส่งอีเมลตั้งรหัสผ่านใหม่ไม่สำเร็จ", { domain });
+      await sendAdminTelegram(
+        `🚨 ส่งอีเมลตั้งรหัสผ่านใหม่ไม่สำเร็จ
+อีเมล: ${name.slice(0, 2)}***@${domain}
+ลูกค้าจะไม่ได้รับลิงก์ ต้องติดต่อกลับเอง`,
+      ).catch(() => undefined);
+    }
 
     return NextResponse.json({
       message: "หากอีเมลนี้อยู่ในระบบ เราได้ส่งลิงก์สำหรับตั้งรหัสผ่านใหม่ไปให้แล้ว",
