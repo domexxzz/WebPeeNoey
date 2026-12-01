@@ -11,7 +11,7 @@ const REASON_MAX = 300;
 const REFERENCE_PATTERN = /^[A-Z0-9]{4,64}$/;
 
 export type ApproveResult =
-  | { ok: true; orderNumber: string; email: string; planName: string; amount: number; periodStart: Date; periodEnd: Date; promoOversold: boolean }
+  | { ok: true; userId: string; orderNumber: string; email: string; planName: string; amount: number; periodStart: Date; periodEnd: Date; promoOversold: boolean }
   | { ok: false; code: "ORDER_NOT_FOUND" | "NOT_PENDING_REVIEW" | "REFERENCE_REQUIRED" | "INVALID_REFERENCE" | "DUPLICATE_REFERENCE" | "SELF_APPROVAL" };
 
 export type RejectResult =
@@ -139,6 +139,8 @@ export async function approveOrder(
 
         return {
           ok: true,
+          // ใช้ต่อหลังอนุมัติ (เปิดสิทธิ์ TradingView อัตโนมัติ) — จะได้ไม่ต้องถามฐานข้อมูลซ้ำ
+          userId: order.userId,
           orderNumber: order.orderNumber,
           email: order.user.email,
           planName: order.plan.name,

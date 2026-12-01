@@ -11,6 +11,7 @@ import { revokeMemberAccess, setMemberRole, setProvisioning, PROVISIONING_CHANNE
 import { updatePaymentSettings } from "@/lib/admin/settings";
 import { BROKER_IB_OFFER_TAG } from "@/lib/broker-ib/public-offer";
 import { checked, done, fail, field, runAdminAction, type AdminActionState } from "@/lib/admin/run-admin-action";
+import { autoGrantTradingView, describeGrantOutcome } from "@/lib/tradingview/grant-service";
 
 export type { AdminActionState };
 
@@ -36,8 +37,17 @@ export async function approveOrderAction(_previous: AdminActionState, formData: 
 ออเดอร์: ${result.orderNumber}
 แพ็กเกจ: ${result.planName}`);
     }
+    // เปิดสิทธิ์ TradingView อัตโนมัติ (ถ้าเปิดสวิตช์ไว้) — ทำนอก transaction และห้ามทำให้ผลอนุมัติพัง
+    const grantOutcome = result.userId // เทสต์เก่าจำลองผลลัพธ์ไว้โดยไม่มีฟิลด์นี้
+      ? await autoGrantTradingView(prisma, { userId: result.userId, actorId: actor.id }).catch((error) => {
+          console.error("[admin] เปิดสิทธิ์ TradingView อัตโนมัติล้มเหลวแบบไม่คาดคิด", { orderId, error });
+          return { status: "failed", detail: "ข้อผิดพลาดที่ไม่คาดคิด" } as const;
+        })
+      : ({ status: "skipped", reason: "NO_SUBSCRIPTION" } as const);
+
     refreshOrder(orderId);
     const notes = [
+      describeGrantOutcome(grantOutcome),
       sent ? "" : " (ส่งอีเมลใบเสร็จไม่สำเร็จ — แจ้งลูกค้าเอง)",
       result.promoOversold ? " ⚠️ ที่นั่งโปรโมชันเกินจำนวนที่ประกาศแล้ว — ควรปิดโปรของแพ็กเกจนี้" : "",
     ].join("");

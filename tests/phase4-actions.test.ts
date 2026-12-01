@@ -74,8 +74,7 @@ describe("Phase 4: approve / reject / refund actions", () => {
   });
 
   it("approves with the actor and IP, emails a receipt and refreshes admin pages", async () => {
-    vi.mocked(approveOrder).mockResolvedValue({
-      ok: true, orderNumber: "ORD-1", email: "c@example.com", planName: "แพ็กเกจ", amount: 989.5,
+    vi.mocked(approveOrder).mockResolvedValue({ ok: true, userId: "user_1", orderNumber: "ORD-1", email: "c@example.com", planName: "แพ็กเกจ", amount: 989.5,
       periodStart: new Date("2026-10-12"), periodEnd: new Date("2026-11-11"), promoOversold: false,
     });
 
@@ -88,8 +87,7 @@ describe("Phase 4: approve / reject / refund actions", () => {
   });
 
   it("warns the admin (screen + Telegram) when an approval oversells the promo seats", async () => {
-    vi.mocked(approveOrder).mockResolvedValue({
-      ok: true, orderNumber: "ORD-2", email: "c@example.com", planName: "แพ็กเกจ", amount: 989.5,
+    vi.mocked(approveOrder).mockResolvedValue({ ok: true, userId: "user_1", orderNumber: "ORD-2", email: "c@example.com", planName: "แพ็กเกจ", amount: 989.5,
       periodStart: new Date("2026-10-12"), periodEnd: new Date("2026-11-11"), promoOversold: true,
     });
 
