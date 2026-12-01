@@ -77,6 +77,16 @@ services:
       # ลิงก์หน้าสคริปต์ TradingView (ไว้กดไป "จัดการการเข้าถึง" จากหน้าแอดมิน) — ไม่ตั้ง = ไม่แสดงลิงก์
       - key: NEXT_PUBLIC_TRADINGVIEW_SCRIPT_URL
         sync: false
+      # บอทเปิดสิทธิ์อินดิเคเตอร์ (ดู docs/TRADINGVIEW-BOT.md) — คุกกี้ของบัญชีเจ้าของสคริปต์
+      # ไม่ตั้ง TRADINGVIEW_BOT_ENABLED=true = บอทปิด ระบบกลับไปเปิดสิทธิ์ด้วยมือเหมือนเดิม
+      - key: TRADINGVIEW_SESSION_ID
+        sync: false
+      - key: TRADINGVIEW_SESSION_SIGN
+        sync: false
+      - key: TRADINGVIEW_PINE_ID
+        sync: false
+      - key: TRADINGVIEW_BOT_ENABLED
+        sync: false
       # ช่องทางติดต่อลูกค้า — ไม่ตั้ง = ซ่อนช่องทางนั้นบนเว็บ
       - key: NEXT_PUBLIC_CONTACT_EMAIL
         sync: false
