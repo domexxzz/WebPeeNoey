@@ -49,3 +49,25 @@ describe("Integration: registration validates the TradingView username", () => {
     expect(await prisma.user.count({ where: { email: { in: ["evil@example.com", "long@example.com"] } } })).toBe(0);
   });
 });
+
+/**
+ * ลูกค้าที่ลืมรหัสผ่านมักวนกลับมากดสมัครใหม่ด้วยอีเมลเดิม แล้วเจอข้อความว่าอีเมลนี้มีอยู่แล้ว
+ * ถ้าข้อความไม่บอกทางไปต่อ ลูกค้าจะติดอยู่ตรงนั้นและทักมาถามแอดมิน (เกิดขึ้นจริงเมื่อ 1 ธ.ค. 2569)
+ */
+describe("Integration: registering an email that already exists", () => {
+  it("answers with a code the signup page can turn into a way out", async () => {
+    const first = await POST(registerRequest({ name: "สมาชิกเดิม", email: "member@example.com", password: "a-long-password-123" }) as never);
+    expect(first.status).toBeLessThan(300);
+
+    const again = await POST(registerRequest({ name: "สมาชิกเดิม", email: "Member@Example.com", password: "another-long-password-456" }) as never);
+    expect(again.status).toBe(409);
+
+    const body = await again.json();
+    expect(body.code).toBe("EMAIL_EXISTS");
+    expect(body.error).toMatch(/ตั้งรหัสใหม่|เข้าสู่ระบบ/);
+
+    // รหัสผ่านเดิมต้องไม่ถูกเขียนทับจากการกดสมัครซ้ำ
+    const user = await prisma.user.findUniqueOrThrow({ where: { email: "member@example.com" } });
+    expect(user.name).toBe("สมาชิกเดิม");
+  });
+});

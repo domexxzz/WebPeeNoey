@@ -15,11 +15,14 @@ export default function SignUpPage() {
   const [password, setPassword] = useState("");
   const [tradingViewUsername, setTradingViewUsername] = useState("");
   const [error, setError] = useState<string | null>(null);
+  /** "EMAIL_EXISTS" = มีบัญชีอยู่แล้ว — ขึ้นปุ่มทางออกใต้ข้อความแทนที่จะปล่อยให้ตัน */
+  const [errorCode, setErrorCode] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setErrorCode(null);
     setLoading(true);
 
     try {
@@ -38,6 +41,7 @@ export default function SignUpPage() {
 
       if (!res.ok) {
         setError(data.error || "เกิดข้อผิดพลาดในการสมัครสมาชิก");
+        setErrorCode(typeof data.code === "string" ? data.code : null);
         setLoading(false);
         return;
       }
@@ -76,7 +80,19 @@ export default function SignUpPage() {
         {error && (
           <div role="alert" className="mb-6 p-3.5 bg-red-500/10 border border-red-500/30 text-red-700 text-sm flex items-start gap-2.5 rounded-xl">
             <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
-            <span>{error}</span>
+            <div className="min-w-0">
+              <span>{error}</span>
+              {errorCode === "EMAIL_EXISTS" && (
+                <span className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+                  <Link href="/auth/signin" className="font-semibold text-red-700 underline underline-offset-2">
+                    เข้าสู่ระบบ
+                  </Link>
+                  <Link href="/auth/forgot-password" className="font-semibold text-red-700 underline underline-offset-2">
+                    ตั้งรหัสผ่านใหม่
+                  </Link>
+                </span>
+              )}
+            </div>
           </div>
         )}
 
