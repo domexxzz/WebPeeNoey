@@ -44,7 +44,7 @@ describe("Integration: a password reset email that never goes out", () => {
 
     expect(sendPasswordResetEmail).toHaveBeenCalledOnce();
     expect(sendAdminTelegram).toHaveBeenCalledOnce();
-    const alert = String(sendAdminTelegram.mock.calls[0]?.[0] ?? "");
+    const alert = String((sendAdminTelegram.mock.calls as unknown as string[][])[0]?.[0] ?? "");
     expect(alert).toContain("ส่งอีเมลตั้งรหัสผ่านใหม่ไม่สำเร็จ");
     // อีเมลในข้อความแจ้งเตือนต้องถูกปิดบางส่วน ไม่ใช่ที่อยู่เต็ม ๆ
     expect(alert).not.toContain("stuck@example.com");
