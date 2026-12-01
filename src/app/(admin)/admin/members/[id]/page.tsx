@@ -10,7 +10,7 @@ import { ActionForm } from "@/components/admin/action-form";
 import { AdminCard, AdminOrderBadge, DefinitionList, inputClass, labelClass, SubscriptionBadge } from "@/components/admin/admin-ui";
 import { ProvisioningPanel } from "@/components/admin/provisioning-panel";
 import { BrokerAccountPanel } from "@/components/admin/broker-account-panel";
-import { revokeMemberAction, setMemberRoleAction } from "../../actions";
+import { issuePasswordResetLinkAction, revokeMemberAction, setMemberRoleAction } from "../../actions";
 
 export const metadata: Metadata = { title: "รายละเอียดสมาชิก", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
@@ -136,6 +136,20 @@ export default async function AdminMemberDetailPage({ params }: { params: Promis
             )}
           </ActionForm>
         )}
+      </AdminCard>
+
+      <AdminCard title="ลูกค้าเข้าระบบไม่ได้">
+        <p className="text-xs text-fg-muted">
+          ใช้เมื่อลูกค้าลืมรหัสผ่านแล้วไม่ได้รับอีเมล (ตกโฟลเดอร์ขยะ หรือจำไม่ได้ว่าสมัครด้วยอีเมลไหน)
+          ระบบจะสร้างลิงก์ตั้งรหัสผ่านใหม่ให้คัดลอกส่งลูกค้าเอง — ลิงก์ใช้ได้ครั้งเดียวและหมดอายุใน 30 นาที
+        </p>
+        <ActionForm action={issuePasswordResetLinkAction} submitLabel="สร้างลิงก์ตั้งรหัสผ่านใหม่" pendingLabel="กำลังสร้างลิงก์...">
+          <input type="hidden" name="userId" value={member.id} />
+          <label className="flex items-start gap-2 text-sm text-fg-muted">
+            <input type="checkbox" name="confirmIssueLink" required className="mt-1 accent-gold" />
+            ยืนยันว่าคุยกับเจ้าของบัญชี {member.email} อยู่จริง
+          </label>
+        </ActionForm>
       </AdminCard>
 
       {membership.active && (

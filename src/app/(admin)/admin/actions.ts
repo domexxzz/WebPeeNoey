@@ -12,6 +12,7 @@ import { updatePaymentSettings } from "@/lib/admin/settings";
 import { BROKER_IB_OFFER_TAG } from "@/lib/broker-ib/public-offer";
 import { checked, done, fail, field, runAdminAction, type AdminActionState } from "@/lib/admin/run-admin-action";
 import { autoGrantTradingView, describeGrantOutcome } from "@/lib/tradingview/grant-service";
+import { createAdminPasswordResetLink, RESET_LINK_TTL_MINUTES } from "@/lib/admin/password-reset-link";
 
 export type { AdminActionState };
 
@@ -128,6 +129,23 @@ export async function revokeMemberAction(_previous: AdminActionState, formData: 
     revalidatePath(`/admin/members/${userId}`);
     revalidatePath("/admin/members");
     return done(`ปิดสิทธิ์แล้ว ${result.revoked} ช่วง — อย่าลืมถอดสิทธิ์ใน TradingView / Discord / Telegram`);
+  });
+}
+
+/**
+ * ออกลิงก์ตั้งรหัสผ่านใหม่ให้แอดมินส่งต่อเอง — ใช้ตอนลูกค้าไม่ได้รับอีเมล (ตกถังขยะ/จำอีเมลไม่ได้)
+ * ลิงก์ตั้งรหัสผ่านของบัญชีนั้นได้จริง จึงจำกัดเฉพาะแอดมิน อายุสั้น และถูกบันทึกใน Audit Log
+ */
+export async function issuePasswordResetLinkAction(_previous: AdminActionState, formData: FormData): Promise<AdminActionState> {
+  return runAdminAction("issuePasswordResetLink", async () => {
+    const userId = field(formData, "userId");
+    const member = { targetType: "User", targetId: userId } as const;
+    if (!checked(formData, "confirmIssueLink")) return fail("CONFIRM_REQUIRED", member);
+    const result = await createAdminPasswordResetLink(prisma, { userId });
+    if (!result.ok) return fail("MEMBER_NOT_FOUND", member, result.code);
+    return done(
+      `ลิงก์สำหรับ ${result.email} (ใช้ได้ ${RESET_LINK_TTL_MINUTES} นาที ใช้ได้ครั้งเดียว) — ส่งให้ลูกค้าทางช่องทางที่คุยกันอยู่: ${result.url}`,
+    );
   });
 }
 
