@@ -19,11 +19,11 @@
     "db:migrate": "prisma migrate dev",
     "db:seed": "prisma db seed",
     "telegram:webhook": "node scripts/telegram-set-webhook.mjs",
-    "db:restore-drill": "node scripts/db-restore-drill.mjs"
+    "db:restore-drill": "node scripts/db-restore-drill.mjs",
+    "tv:verify": "tsx scripts/tradingview-verify.ts"
   },
   "prisma": {
-    "seed": "tsx prisma/seed.ts",
-    "tv:verify": "tsx scripts/tradingview-verify.ts"
+    "seed": "tsx prisma/seed.ts"
   },
   "dependencies": {
     "@next-auth/prisma-adapter": "^1.0.7",

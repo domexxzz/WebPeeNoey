@@ -11,7 +11,35 @@
  *
  * ไม่พิมพ์คุกกี้ออกมาไม่ว่ากรณีใด — ถ้าจะส่งผลให้คนอื่นดู ให้ส่งเฉพาะข้อความที่สคริปต์พิมพ์
  */
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { grantAccess, listAccess, readTradingViewConfig } from "../src/lib/tradingview/access-client";
+
+/**
+ * โหลดค่าจาก .env เอง — สคริปต์นี้รันผ่าน tsx ตรง ๆ ไม่ได้ผ่าน Next.js จึงไม่มีใครอ่าน .env ให้
+ * (โปรเจกต์ไม่ได้ติดตั้ง dotenv ไว้ จึงอ่านเองแบบง่าย ๆ พอสำหรับไฟล์ .env ปกติ)
+ * ค่าที่ตั้งไว้ใน environment จริงมาก่อนเสมอ ไม่เขียนทับ
+ */
+function loadEnvFile(): void {
+  let raw: string;
+  try {
+    raw = readFileSync(path.resolve(process.cwd(), ".env"), "utf8");
+  } catch {
+    return;
+  }
+  for (const line of raw.split("\n")) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    const at = trimmed.indexOf("=");
+    if (at === -1) continue;
+    const key = trimmed.slice(0, at).trim();
+    if (process.env[key] !== undefined) continue;
+    const value = trimmed.slice(at + 1).trim();
+    process.env[key] = value.replace(/^["']/, "").replace(/["']$/, "");
+  }
+}
+
+loadEnvFile();
 
 function arg(name: string): string | undefined {
   const index = process.argv.indexOf(`--${name}`);
