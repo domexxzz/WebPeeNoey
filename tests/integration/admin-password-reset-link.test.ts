@@ -26,9 +26,11 @@ describe("Integration: admin issues a password reset link", () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
 
-    const token = new URL(result.url).searchParams.get("token") ?? "";
-    expect(token.length).toBeGreaterThan(20);
-    expect(result.url).toContain("/auth/reset-password");
+    // ลิงก์เป็นแบบสั้น `/r/<token>` แล้ว (ของเดิมยาวจนแอปแชตตัดขาด)
+    const token = result.url.split("/r/")[1] ?? "";
+    expect(token).toHaveLength(22);
+    expect(result.url).toContain("/r/");
+    expect(result.url).not.toContain("?");
     expect(result.email).toBe("stuck@example.com");
 
     const row = await prisma.passwordResetToken.findFirstOrThrow({ where: { email: "stuck@example.com" } });

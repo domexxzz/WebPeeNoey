@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { generateSecureToken, hashToken } from "@/lib/security";
+import { hashToken } from "@/lib/security";
+import { generateResetToken } from "@/lib/auth/reset-link";
 import { sendPasswordResetEmail } from "@/lib/email";
 import { sendAdminTelegram } from "@/lib/notify/telegram";
 import { checkRateLimit } from "@/lib/rate-limit";
@@ -51,7 +52,7 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    const token = generateSecureToken();
+    const token = generateResetToken();
     const expiresAt = new Date(Date.now() + 60 * 60 * 1000); // 1 ชั่วโมง
 
     // ไม่ลบลิงก์เดิมที่ยังไม่หมดอายุ — ไม่งั้นคนอื่นกดขอรีเซ็ตแทนเราเพื่อทำให้ลิงก์ที่เราถืออยู่ใช้ไม่ได้ (จำนวนถูกจำกัดด้วย rate limit ต่ออีเมล)

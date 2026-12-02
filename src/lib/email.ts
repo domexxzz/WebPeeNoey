@@ -1,5 +1,6 @@
 import { Resend } from "resend";
 import { siteConfig } from "@/config/site";
+import { buildResetLink } from "@/lib/auth/reset-link";
 import { BROKER_IB_RULES } from "@/config/broker-ib";
 
 const resendApiKey = process.env.RESEND_API_KEY;
@@ -39,7 +40,7 @@ function emailButton(href: string, label: string): string {
 }
 
 export async function sendPasswordResetEmail(email: string, resetToken: string): Promise<boolean> {
-  const resetUrl = `${process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"}/auth/reset-password?token=${resetToken}&email=${encodeURIComponent(email)}`;
+  const resetUrl = buildResetLink(resetToken);
 
   if (!resend) {
     // โหมด Development / ไม่มี Resend API Key: แสดงข้อมูลในคอนโซลสำหรับการทดสอบ

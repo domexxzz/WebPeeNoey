@@ -1,6 +1,6 @@
 import type { PrismaClient } from "@prisma/client";
-import { generateSecureToken, hashToken } from "@/lib/security";
-import { siteConfig } from "@/config/site";
+import { hashToken } from "@/lib/security";
+import { buildResetLink, generateResetToken } from "@/lib/auth/reset-link";
 
 /**
  * สร้างลิงก์ตั้งรหัสผ่านใหม่ให้แอดมินส่งต่อให้ลูกค้าเอง (ทาง LINE / Messenger)
@@ -28,7 +28,7 @@ export async function createAdminPasswordResetLink(
   if (!user.email) return { ok: false, code: "NO_EMAIL" };
 
   const email = user.email.trim().toLowerCase();
-  const token = generateSecureToken();
+  const token = generateResetToken();
   const expiresAt = new Date(now.getTime() + RESET_LINK_TTL_MINUTES * 60 * 1000);
 
   // ล้างเฉพาะโทเคนที่หมดอายุแล้วของอีเมลนี้ — ลิงก์เก่าที่ยังไม่หมดอายุปล่อยไว้
@@ -36,6 +36,7 @@ export async function createAdminPasswordResetLink(
   await db.passwordResetToken.deleteMany({ where: { email, expiresAt: { lt: now } } });
   await db.passwordResetToken.create({ data: { email, token: hashToken(token), expiresAt } });
 
-  const url = `${siteConfig.url}/auth/reset-password?token=${token}&email=${encodeURIComponent(email)}`;
+  // ลิงก์สั้น — แอปแชตตัดลิงก์ยาวจนลูกค้ากดแล้วใช้ไม่ได้ (ดู src/lib/auth/reset-link.ts)
+  const url = buildResetLink(token);
   return { ok: true, email, url, expiresAt };
 }
