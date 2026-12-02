@@ -35,7 +35,14 @@ async function attemptTelegram(url: string, method: string, payload: Record<stri
       signal: AbortSignal.timeout(options.timeoutMs ?? DEFAULT_TIMEOUT_MS),
     });
     if (!response.ok) {
-      console.error(`[notify:telegram] ${method}: Telegram ตอบกลับ HTTP ${response.status}`);
+      // อ่านคำอธิบายของ Telegram มาด้วย — "HTTP 400" เฉย ๆ บอกไม่ได้ว่า chat id ผิด บอทถูกเตะ
+      // หรือกลุ่มปิดสิทธิ์โพสต์ ซึ่งแก้คนละวิธีกัน (เสียเวลาไล่เดามาแล้ว 2 ธ.ค. 2569)
+      // โทเคนอยู่ใน URL ไม่ได้อยู่ใน body จึงไม่มีความลับหลุดจากการ log ส่วนนี้
+      const detail = (await response
+        .json()
+        .catch(() => null)) as { description?: unknown; error_code?: unknown } | null;
+      const description = typeof detail?.description === "string" ? detail.description : "(Telegram ไม่ได้บอกเหตุผล)";
+      console.error(`[notify:telegram] ${method}: Telegram ตอบกลับ HTTP ${response.status} — ${redactSensitive(description)}`);
       // 429/5xx = Telegram ไม่ว่างชั่วคราว ลองใหม่ได้ / 4xx อื่น (chat id ผิด, token ถูกเพิกถอน) ลองซ้ำก็ได้ผลเดิม
       return { ok: false, reason: "HTTP_ERROR", retryable: response.status === 429 || response.status >= 500 };
     }
