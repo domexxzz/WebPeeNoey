@@ -23,6 +23,12 @@ export const AUDIT_ACTIONS = {
   BROKER_ACCOUNT_RELEASE: "ปลดการผูกบัญชีโบรกเกอร์",
   BROKER_REPORT_IMPORT: "นำเข้ารายงานโบรกเกอร์ (อนุมัติอัตโนมัติ)",
   ADMIN_ACTION_REFUSED: "คำสั่งหลังบ้านถูกปฏิเสธ",
+  // บอท TradingView และการแก้สิทธิ์บน TradingView ที่ทำนอกหน้าแอดมิน (actorId = null)
+  TRADINGVIEW_AUTO_GRANT: "เปิดสิทธิ์ TradingView อัตโนมัติ",
+  TRADINGVIEW_AUTO_GRANT_FAILED: "เปิดสิทธิ์ TradingView อัตโนมัติไม่สำเร็จ",
+  TRADINGVIEW_EXPIRY_FIXED: "แก้วันหมดอายุบน TradingView",
+  TRADINGVIEW_ACCESS_CORRECTED: "แก้สิทธิ์บน TradingView (ยกเลิกแล้ว — ดูแถวแก้ข่าว)",
+  TRADINGVIEW_ACCESS_CORRECTION_VOIDED: "แก้ข่าว: รายการแก้สิทธิ์ก่อนหน้าไม่เป็นจริง",
 } as const;
 
 /** ชื่อที่แสดงแทนผู้กระทำเมื่อเป็นงานอัตโนมัติ (actorId = null) */

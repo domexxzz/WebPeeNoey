@@ -40,9 +40,41 @@ describe("granting access", () => {
     expect(String(init.body)).toContain("expiration=2027-01-01T00%3A00%3A00.000Z");
   });
 
-  it("treats an account that already has access as success, not as an error", async () => {
-    const result = await grantAccess({ username: "trader01", expiresAt: new Date() }, CONFIG, fetchReturning(JSON.stringify({ status: "exists" })));
+  /**
+   * 2 ธ.ค. 2569 (ยิงของจริงแล้วเห็นกับตา): /pine_perm/add/ ตอบ ok แต่ **ไม่ขยับวันหมดอายุ**
+   * ของคนที่มีสิทธิ์อยู่แล้ว — คนต่ออายุจึงถูกตัดสิทธิ์ตามวันของรอบเก่า ทั้งที่ระบบบอกว่าเปิดให้แล้ว
+   */
+  it("moves the expiry date when the account already has access, instead of silently leaving the old one", async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ status: "exists" })))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ status: "ok" }))) as unknown as typeof fetch;
+
+    const result = await grantAccess({ username: "trader01", expiresAt: new Date("2027-02-01T00:00:00.000Z") }, CONFIG, fetchImpl);
+
     expect(result).toEqual({ ok: true, added: false });
+    const calls = (fetchImpl as unknown as { mock: { calls: [string, RequestInit][] } }).mock.calls;
+    expect(calls).toHaveLength(2);
+    expect(calls[1][0]).toContain("/pine_perm/modify_user_expiration/");
+    expect(String(calls[1][1].body)).toContain("username_recip=trader01");
+    expect(String(calls[1][1].body)).toContain("expiration=2027-02-01T00%3A00%3A00.000Z");
+  });
+
+  it("does not report success when the expiry could not be moved", async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ status: "exists" })))
+      .mockResolvedValueOnce(new Response("<!doctype html><html>login</html>")) as unknown as typeof fetch;
+
+    const result = await grantAccess({ username: "trader01", expiresAt: new Date() }, CONFIG, fetchImpl);
+
+    expect(result).toMatchObject({ ok: false, failure: "SESSION_EXPIRED" });
+  });
+
+  it("does not touch the expiry endpoint for a brand new account", async () => {
+    const fetchImpl = vi.fn(async () => new Response(JSON.stringify({ status: "ok" }))) as unknown as typeof fetch;
+    await grantAccess({ username: "trader01", expiresAt: new Date() }, CONFIG, fetchImpl);
+    expect((fetchImpl as unknown as { mock: { calls: unknown[] } }).mock.calls).toHaveLength(1);
   });
 
   /** คุกกี้หมดอายุคือเรื่องที่จะเกิดแน่ ๆ ต้องแยกออกจากข้อผิดพลาดอื่นเพื่อบอกเจ้าของให้ถูก */

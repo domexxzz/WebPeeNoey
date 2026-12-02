@@ -18,6 +18,8 @@ export const PINE_PERM = {
   list: `${BASE_URL}/pine_perm/list_users/?limit=10&order_by=-created`,
   add: `${BASE_URL}/pine_perm/add/`,
   remove: `${BASE_URL}/pine_perm/remove/`,
+  /** เปลี่ยนวันหมดอายุของคนที่มีสิทธิ์อยู่แล้ว — `add` ทำแทนไม่ได้ (ยืนยันกับของจริง 2 ธ.ค. 2569) */
+  modifyExpiration: `${BASE_URL}/pine_perm/modify_user_expiration/`,
 } as const;
 
 export type TradingViewFailure =
@@ -134,8 +136,36 @@ export interface GrantResult {
 }
 
 /**
+ * เลื่อนวันหมดอายุของคนที่มีสิทธิ์อยู่แล้ว
+ *
+ * ต้องมีแยกจาก `add` เพราะ **`add` ไม่ขยับวันหมดอายุของคนเดิม** — มันตอบ `exists` แล้วจบ
+ * (ยิงกับบัญชีจริงแล้วเห็นว่าวันไม่เปลี่ยน 2 ธ.ค. 2569) ถ้าไม่เรียกตัวนี้ คนต่ออายุจะถูกตัดสิทธิ์ตามวันของรอบเก่า
+ */
+export async function setExpiration(
+  input: { username: string; expiresAt: Date },
+  config: TradingViewConfig,
+  fetchImpl: typeof fetch = fetch,
+): Promise<{ ok: true } | TradingViewError> {
+  const result = await postForm(
+    PINE_PERM.modifyExpiration,
+    { pine_id: config.pineId, username_recip: input.username, expiration: input.expiresAt.toISOString() },
+    config,
+    fetchImpl,
+  );
+  if (!result.ok) return result;
+
+  const status = typeof result.data === "object" && result.data !== null ? (result.data as { status?: unknown }).status : undefined;
+  if (status === "ok") return { ok: true };
+  return {
+    ok: false,
+    failure: "UNEXPECTED_RESPONSE",
+    detail: `เลื่อนวันหมดอายุไม่สำเร็จ — TradingView ตอบสถานะ ${String(status ?? "ที่ไม่มีฟิลด์ status")}`,
+  };
+}
+
+/**
  * เปิดสิทธิ์ให้ผู้ใช้หนึ่งคน พร้อมวันหมดอายุ (TradingView ตัดสิทธิ์เองเมื่อครบกำหนด)
- * เรียกซ้ำด้วยชื่อเดิมไม่ทำให้เกิดอะไรเสียหาย — ตัวมันเองเป็น idempotent อยู่แล้ว
+ * เรียกซ้ำด้วยชื่อเดิมไม่ทำให้เกิดอะไรเสียหาย — คนที่มีสิทธิ์อยู่แล้วจะถูก "เลื่อนวัน" ให้แทน
  */
 export async function grantAccess(
   input: { username: string; expiresAt: Date },
@@ -152,7 +182,11 @@ export async function grantAccess(
 
   const status = typeof result.data === "object" && result.data !== null ? (result.data as { status?: unknown }).status : undefined;
   if (status === "ok") return { ok: true, added: true };
-  if (status === "exists") return { ok: true, added: false };
+  if (status === "exists") {
+    // มีสิทธิ์อยู่แล้ว = ต่ออายุ ต้องเลื่อนวันให้ด้วย ไม่งั้นลูกค้าถูกตัดสิทธิ์ตามวันของรอบเก่า
+    const moved = await setExpiration(input, config, fetchImpl);
+    return moved.ok ? { ok: true, added: false } : moved;
+  }
 
   return {
     ok: false,
