@@ -62,7 +62,11 @@
   - อ่านจาก TradingView ตรง ๆ: `DomeDev` (id 117215886) มีสิทธิ์ `expiration: 2026-12-10T06:20:02.858Z` **ตรงกับ `currentPeriodEnd` เป๊ะ** และ `created: 2026-12-02T18:22:41.09Z` ตรงกับเวลาอนุมัติ
 - สรุปเหตุทั้งหมดของเรื่องนี้: คุกกี้/pine id ไม่เคยมีปัญหา — ติดที่สวิตช์ `TRADINGVIEW_BOT_ENABLED` เป็น `false` บน Render อย่างเดียว
 - ตอนเช็กผล: `DomeDev` ยังไม่มีสิทธิ์บน TradingView (`results: []`) — ถ้าสำเร็จจะมีสิทธิ์โผล่ขึ้นมาพร้อมวันหมดอายุตรงกับ `currentPeriodEnd` ของช่วงใหม่
-- เก็บกวาดหลังทดสอบ (ยังไม่ทำ): เพิกถอน subscription ทดสอบทุกช่วงของ `cmvnzl37m000010ezp783o0fy`, ถอนสิทธิ์ `DomeDev` ออกจาก TradingView, คืน `tradingViewUsername` เป็น `GHS_Test_User`
+- **เก็บกวาดแล้ว (3 ธ.ค.)** — บันทึกไว้ใน AuditLog `TEST_DATA_CLEANED`:
+  - ถอนสิทธิ์ `DomeDev` ออกจาก TradingView แล้ว อ่านกลับยืนยัน `results: []`
+  - สิทธิ์ทดสอบทั้ง 3 ช่วงเป็น `REVOKED` พร้อม `revocationReason` ระบุว่าเป็นข้อมูลทดสอบ และล้าง `tradingViewGranted` เป็น false ให้ตรงความจริง
+  - คืน `tradingViewUsername` ของบัญชีทดสอบเป็น `GHS_Test_User`
+  - **ที่จงใจไม่ลบ:** ออเดอร์ `IB-20261202-A073F3`, `IB-20261203-CDE867`, `IB-20261203-486F8B` (สถานะ APPROVED) และ `BrokerAccount` เลข 999999999 ที่ยัง `VERIFIED` — เก็บไว้เป็นประวัติให้ AuditLog ที่อ้างถึงออเดอร์เหล่านี้ไม่กลายเป็นแถวกำพร้า ทั้งหมดอยู่ใต้บัญชีทดสอบ `dometeenlek+ibtest@gmail.com` ไม่ปนกับลูกค้าจริง และไม่ค้างในคิวรอตรวจ
 
 ## เซสชัน: บอท TradingView ไม่ทำงานตอนอนุมัติคำขอ IB
 **วันที่:** 2 ธันวาคม 2026  
