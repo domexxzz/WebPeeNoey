@@ -10,7 +10,7 @@ import { ActionForm } from "@/components/admin/action-form";
 import { AdminCard, AdminOrderBadge, DefinitionList, inputClass, labelClass, SubscriptionBadge } from "@/components/admin/admin-ui";
 import { ProvisioningPanel } from "@/components/admin/provisioning-panel";
 import { BrokerAccountPanel } from "@/components/admin/broker-account-panel";
-import { issuePasswordResetLinkAction, revokeMemberAction, setMemberRoleAction } from "../../actions";
+import { issuePasswordResetLinkAction, revokeMemberAction, setMemberRoleAction, setTemporaryPasswordAction } from "../../actions";
 
 export const metadata: Metadata = { title: "รายละเอียดสมาชิก", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
@@ -150,6 +150,20 @@ export default async function AdminMemberDetailPage({ params }: { params: Promis
             ยืนยันว่าคุยกับเจ้าของบัญชี {member.email} อยู่จริง
           </label>
         </ActionForm>
+        <div className="border-t border-line pt-4">
+          <p className="text-xs text-fg-muted">
+            ถ้าลูกค้ากดลิงก์แล้วขึ้นว่าลิงก์ไม่ถูกต้อง (แอปแชตมักตัดลิงก์ยาว) ใช้วิธีนี้แทน —
+            ระบบจะตั้งรหัสผ่านชั่วคราวสั้น ๆ ให้บอกลูกค้าพิมพ์ตามได้เลย แล้วลิงก์เก่าทั้งหมดจะถูกยกเลิก
+            <strong className="text-fg"> บอกลูกค้าให้เปลี่ยนรหัสทันทีหลังเข้าได้</strong>
+          </p>
+          <ActionForm action={setTemporaryPasswordAction} submitLabel="ตั้งรหัสผ่านชั่วคราว" pendingLabel="กำลังตั้งรหัส...">
+            <input type="hidden" name="userId" value={member.id} />
+            <label className="flex items-start gap-2 text-sm text-fg-muted">
+              <input type="checkbox" name="confirmTempPassword" required className="mt-1 accent-gold" />
+              ยืนยันว่ากำลังคุยกับเจ้าของบัญชี {member.email} อยู่จริง
+            </label>
+          </ActionForm>
+        </div>
       </AdminCard>
 
       {membership.active && (

@@ -13,6 +13,7 @@ import { BROKER_IB_OFFER_TAG } from "@/lib/broker-ib/public-offer";
 import { checked, done, fail, field, runAdminAction, type AdminActionState } from "@/lib/admin/run-admin-action";
 import { autoGrantTradingView, describeGrantOutcome } from "@/lib/tradingview/grant-service";
 import { createAdminPasswordResetLink, RESET_LINK_TTL_MINUTES } from "@/lib/admin/password-reset-link";
+import { setTemporaryPassword } from "@/lib/admin/temporary-password";
 
 export type { AdminActionState };
 
@@ -145,6 +146,24 @@ export async function issuePasswordResetLinkAction(_previous: AdminActionState, 
     if (!result.ok) return fail("MEMBER_NOT_FOUND", member, result.code);
     return done(
       `ลิงก์สำหรับ ${result.email} (ใช้ได้ ${RESET_LINK_TTL_MINUTES} นาที ใช้ได้ครั้งเดียว) — ส่งให้ลูกค้าทางช่องทางที่คุยกันอยู่: ${result.url}`,
+    );
+  });
+}
+
+/**
+ * ตั้งรหัสผ่านชั่วคราวให้สมาชิก — ใช้เมื่อลิงก์ตั้งรหัสผ่านใช้ไม่ได้ (แอปแชตตัดลิงก์ยาว)
+ * แอดมินจะเห็นรหัสนี้ จึงต้องบอกลูกค้าให้เปลี่ยนทันทีหลังเข้าระบบได้
+ */
+export async function setTemporaryPasswordAction(_previous: AdminActionState, formData: FormData): Promise<AdminActionState> {
+  return runAdminAction("setTemporaryPassword", async () => {
+    const userId = field(formData, "userId");
+    const member = { targetType: "User", targetId: userId } as const;
+    if (!checked(formData, "confirmTempPassword")) return fail("CONFIRM_REQUIRED", member);
+    const result = await setTemporaryPassword(prisma, { userId });
+    if (!result.ok) return fail("MEMBER_NOT_FOUND", member, result.code);
+    revalidatePath(`/admin/members/${userId}`);
+    return done(
+      `ตั้งรหัสผ่านชั่วคราวของ ${result.email} แล้ว: ${result.password} — บอกลูกค้าทางแชตที่คุยกันอยู่ และให้เปลี่ยนรหัสทันทีหลังเข้าได้ (ลิงก์ตั้งรหัสผ่านเดิมถูกยกเลิกทั้งหมดแล้ว)`,
     );
   });
 }
