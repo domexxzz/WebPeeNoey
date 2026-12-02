@@ -37,7 +37,32 @@
 - **สาเหตุที่สรุปได้:** ใน `autoGrantTradingView` ด่านเดียวที่ผ่านแล้วไม่ทิ้งร่องรอยคือ `isBotEnabled()` กับ `readTradingViewConfig()` — ด่านอื่นถูกตัดออกหมดแล้ว (มีชื่อผู้ใช้, มีสิทธิ์ที่ยังไม่หมดอายุ, ยังไม่ติ๊กว่าเปิดแล้ว) ⇒ **บน Render ยังไม่มี `TRADINGVIEW_BOT_ENABLED=true` หรือยังไม่มีคุกกี้/pine id** (ค่าเหล่านี้มีแต่ใน `.env` เครื่อง dev)
 - **ช่องโหว่ที่เจอจากเรื่องนี้:** เมื่อบอทถูกข้ามเพราะปิดสวิตช์/ไม่ได้ตั้งค่า **ไม่มีร่องรอยที่ไหนเลย** (`describeGrantOutcome` คืนค่าว่าง, ไม่มี AuditLog, ไม่มี Telegram) แอดมินจึงแยกไม่ออกว่า "บอทปิด" กับ "บอททำงานแล้วแต่ไม่ต้องทำอะไร" — ควรทำให้เหตุผลนี้ขึ้นบนหน้าอนุมัติ
 - **แก้แล้ว (รอ deploy):** ทุกเหตุผลที่บอทข้ามมีข้อความขึ้นหน้าอนุมัติ — `SKIP_MESSAGES` ใน `grant-service.ts` ครอบทั้ง 5 เหตุผล (`BOT_DISABLED`, `NOT_CONFIGURED`, `NO_USERNAME`, `NO_SUBSCRIPTION`, `ALREADY_MARKED`) และ `BulkGrantSummary` เพิ่มฟิลด์ `skippedReasons` ให้ทางนำเข้ารายงานบอกได้ว่า "บอทไม่ทำงาน (ปิดสวิตช์หรือยังไม่ได้ตั้งค่า) — ต้องเพิ่มชื่อเอง N ราย" แทนที่จะเงียบ (เทสต์ใหม่ 3 ข้อ + แก้ของเดิมที่คาดว่าต้องเงียบ)
-- เก็บกวาดหลังทดสอบ (ยังไม่ทำ): เพิกถอน subscription ทดสอบ, ถอนสิทธิ์ `DomeDev` ออกจาก TradingView, คืน `tradingViewUsername` เป็น `GHS_Test_User`
+- **Deploy แล้ว (3 ธ.ค. 01:09 GMT+7):** Render หน้า Deploys แสดง "Deploy succeeded" source `6b5c991` trigger "Environment updated by you" — ยืนยันได้แล้วว่า Render รันคอมมิตที่มีข้อความบอกเหตุผล และเจ้าของได้ใส่ค่า `TRADINGVIEW_*` บน Render แล้ว
+
+### รอบทดสอบที่ 2 (เตรียมไว้แล้ว รอเจ้าของกดอนุมัติ)
+- ตรวจก่อนเริ่ม: `DomeDev` ไม่มีสิทธิ์บน TradingView (`results: []`) และคุกกี้ในเครื่องยังใช้ได้ — การอนุมัติครั้งนี้จึงเดินเส้นทาง "เพิ่มใหม่" จริง
+- ย่น `currentPeriodEnd` ของสิทธิ์ทดสอบ (`cmx6cpevj0002ztuul37i1soj`) มาเป็น `2026-12-03T06:14:11Z` เพื่อให้เข้าช่วงยื่นต่ออายุ (`BROKER_IB_RULES.renewalWindowDays = 2`) — แถวนี้เป็นของบัญชีทดสอบล้วน ไม่กระทบลูกค้าจริง
+- สร้างคำขอต่ออายุ **ทดสอบ**: `IB-20261203-CDE867` (`isRenewal: true`, XM, `****9999`) — รออนุมัติที่ `/admin/broker-claims`
+- วิธีอ่านผลรอบนี้ (คอมมิตใหม่ทำให้ไม่มีเคสเงียบแล้ว): "เปิดสิทธิ์ TradingView ให้ DomeDev อัตโนมัติแล้ว" = สำเร็จ / "บอท…ปิดอยู่ (TRADINGVIEW_BOT_ENABLED)" = ขาดสวิตช์ / "เซิร์ฟเวอร์ยังไม่ได้ตั้งค่าคุกกี้/pine id" = ขาดคุกกี้หรือ pine id / ⚠️ พร้อมสาเหตุ = ยิงถึง TradingView แต่ถูกปฏิเสธ
+- **ผลรอบ 2 (3 ธ.ค. 01:16):** เจ้าของอนุมัติแล้ว — `BROKER_CLAIM_APPROVE` ครบ, ช่วงสิทธิ์ใหม่ `cmx6g6hy30002i40b4qeyotay` (3–10 ธ.ค.) **แต่บอทยังไม่ทำงาน**: `tradingViewGranted` ยัง false, ไม่มีแถว `TRADINGVIEW_AUTO_GRANT`/`_FAILED`, และอ่าน TradingView กลับได้ `results: []` — ทั้งที่ Render รันคอมมิต `6b5c991` และเจ้าของกดอัปเดต environment แล้ว
+- **สาเหตุที่แท้จริง (เช็กจาก Render Shell 3 ธ.ค.):** `TRADINGVIEW_BOT_ENABLED` บน Render มีค่าเป็น **`"false"`** — คุกกี้และ pine id ครบถ้วนดีแล้ว (`SESSION_ID` len=32, `SESSION_SIGN` len=47, `PINE_ID` len=36) ⇒ บอทถูกปิดด้วยสวิตช์ ไม่ใช่ปัญหาคุกกี้ ต้องแก้เป็น `true` แล้ว deploy ใหม่
+- **ข้อจำกัดที่เจอ:** การข้ามไม่เขียน log/AuditLog (คอมมิต `6b5c991` ทำให้ขึ้น**หน้าจอตอนกดอนุมัติ**เท่านั้น ย้อนดูทีหลังไม่ได้) — ถ้าจะให้ย้อนตรวจได้ควรเขียน AuditLog ตอนข้ามด้วย
+- **หมายเหตุด่วนนอกเรื่องโค้ด:** หน้า Render ขึ้นแถบ **"Payment failed — Update your credit card to avoid losing access to your workspace's services"** ต้องแก้บัตร ไม่งั้นเว็บจริงมีสิทธิ์ถูกระงับ
+- วิธีเช็ก env บน Render โดยไม่เปิดเผยค่าลับ — Render → goldhybridshot → **Shell** แล้วรัน:
+  `node -e "for (const k of ['TRADINGVIEW_SESSION_ID','TRADINGVIEW_SESSION_SIGN','TRADINGVIEW_PINE_ID']) console.log(k, process.env[k] ? 'set len=' + process.env[k].length : 'MISSING'); console.log('BOT_ENABLED', JSON.stringify(process.env.TRADINGVIEW_BOT_ENABLED))"`
+  ความยาวที่ควรได้: `SESSION_ID` 32, `PINE_ID` 36 (`PUB;` + 32), `BOT_ENABLED` ต้องเป็น `"true"` เป๊ะ ๆ (ถ้าได้ `"\"true\""` แปลว่าใส่เครื่องหมายคำพูดเกินมา)
+- ข้อควรระวังที่พบบ่อย: ใส่เป็น **Secret File** แทน Environment Variable → `process.env` จะไม่เห็นค่า
+
+### รอบทดสอบที่ 3 (เตรียมไว้แล้ว รอเปิดสวิตช์ก่อน)
+- คำขอต่ออายุทดสอบ **`IB-20261203-486F8B`** สร้างรอไว้แล้ว (ย่น `currentPeriodEnd` ของ `cmx6g6hy30002i40b4qeyotay` มาที่ `2026-12-03T06:20:02Z` เพื่อเข้าช่วงยื่น)
+- ลำดับที่ต้องทำ: Render → Environment → แก้ `TRADINGVIEW_BOT_ENABLED` เป็น `true` → Save, rebuild, and deploy → รอขึ้น Live → ค่อยกดอนุมัติคำขอนี้
+- **✅ ผ่านแล้ว (3 ธ.ค. 01:22):** เจ้าของแก้ `TRADINGVIEW_BOT_ENABLED` เป็น `true` + deploy แล้วกดอนุมัติ `IB-20261203-486F8B` — **บอทยิงจาก Render ถึง TradingView สำเร็จ** ยืนยันครบสามทาง:
+  - AuditLog `TRADINGVIEW_AUTO_GRANT` เวลา `2026-12-02T18:22:41.255Z` details `{ detail: "เพิ่มใหม่", tradingViewUsername: "DomeDev" }`
+  - `Subscription cmx6ge74h0002jr0jnlnrk360` → `tradingViewGranted: true`
+  - อ่านจาก TradingView ตรง ๆ: `DomeDev` (id 117215886) มีสิทธิ์ `expiration: 2026-12-10T06:20:02.858Z` **ตรงกับ `currentPeriodEnd` เป๊ะ** และ `created: 2026-12-02T18:22:41.09Z` ตรงกับเวลาอนุมัติ
+- สรุปเหตุทั้งหมดของเรื่องนี้: คุกกี้/pine id ไม่เคยมีปัญหา — ติดที่สวิตช์ `TRADINGVIEW_BOT_ENABLED` เป็น `false` บน Render อย่างเดียว
+- ตอนเช็กผล: `DomeDev` ยังไม่มีสิทธิ์บน TradingView (`results: []`) — ถ้าสำเร็จจะมีสิทธิ์โผล่ขึ้นมาพร้อมวันหมดอายุตรงกับ `currentPeriodEnd` ของช่วงใหม่
+- เก็บกวาดหลังทดสอบ (ยังไม่ทำ): เพิกถอน subscription ทดสอบทุกช่วงของ `cmvnzl37m000010ezp783o0fy`, ถอนสิทธิ์ `DomeDev` ออกจาก TradingView, คืน `tradingViewUsername` เป็น `GHS_Test_User`
 
 ## เซสชัน: บอท TradingView ไม่ทำงานตอนอนุมัติคำขอ IB
 **วันที่:** 2 ธันวาคม 2026  
