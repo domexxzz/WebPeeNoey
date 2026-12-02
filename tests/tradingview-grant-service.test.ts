@@ -97,6 +97,10 @@ describe("granting TradingView access after an approval", () => {
     expect(describeGrantOutcome({ status: "granted", username: "trader01", alreadyHadAccess: false })).toContain("trader01");
     expect(describeGrantOutcome({ status: "failed", detail: "x" })).toContain("ไม่สำเร็จ");
     expect(describeGrantOutcome({ status: "skipped", reason: "NO_USERNAME" })).toContain("ยังไม่ได้กรอก");
-    expect(describeGrantOutcome({ status: "skipped", reason: "BOT_DISABLED" })).toBe("");
+    // บอทปิด/ไม่ได้ตั้งค่า ต้องบอกแอดมิน ไม่ใช่เงียบ — เคสจริง 2 ธ.ค. 2569 อนุมัติผ่านแต่ไม่มีร่องรอยว่าบอทไม่ทำงาน
+    expect(describeGrantOutcome({ status: "skipped", reason: "BOT_DISABLED" })).toContain("ปิดอยู่");
+    expect(describeGrantOutcome({ status: "skipped", reason: "NOT_CONFIGURED" })).toContain("ยังไม่ได้ตั้งค่า");
+    expect(describeGrantOutcome({ status: "skipped", reason: "NO_SUBSCRIPTION" })).toContain("ไม่พบช่วงสิทธิ์");
+    expect(describeGrantOutcome({ status: "skipped", reason: "ALREADY_MARKED" })).toContain("ไม่ยิงซ้ำ");
   });
 });

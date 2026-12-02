@@ -115,7 +115,7 @@ export async function importBrokerReportsAction(_previous: ReportImportState, fo
       { actorId: actor.id },
     ).catch((error) => {
       console.error("[admin] เปิดสิทธิ์ TradingView จากรายงานล้มเหลวแบบไม่คาดคิด", { actorId: actor.id, error });
-      return { granted: 0, failed: result.approved.length, skipped: 0, notAttempted: 0 };
+      return { granted: 0, failed: result.approved.length, skipped: 0, notAttempted: 0, skippedReasons: {} };
     });
     const grantNote = describeBulkGrant(grantSummary);
     // ถ้าบอทเปิดให้ครบแล้ว เหลือเตือนแค่ช่องทางที่ยังต้องทำมือ

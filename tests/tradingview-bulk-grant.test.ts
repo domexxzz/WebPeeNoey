@@ -11,14 +11,19 @@ describe("granting TradingView access for a whole report import", () => {
 
     const summary = await autoGrantManyTradingView(db, members(3), { actorId: "admin-1" }, { ...fast, grantOne: grantOne as never });
 
-    expect(summary).toEqual({ granted: 3, failed: 0, skipped: 0, notAttempted: 0 });
+    expect(summary).toEqual({ granted: 3, failed: 0, skipped: 0, notAttempted: 0, skippedReasons: {} });
     expect(grantOne).toHaveBeenCalledTimes(3);
     expect(grantOne).toHaveBeenNthCalledWith(1, db, { userId: "u0", actorId: "admin-1" });
   });
 
   it("counts a bot that is switched off as skipped, not as a failure", async () => {
     const grantOne = vi.fn(async () => ({ status: "skipped" as const, reason: "BOT_DISABLED" as const }));
-    expect(await autoGrantManyTradingView(db, members(2), { actorId: "a" }, { ...fast, grantOne: grantOne as never })).toMatchObject({ granted: 0, skipped: 2 });
+    expect(await autoGrantManyTradingView(db, members(2), { actorId: "a" }, { ...fast, grantOne: grantOne as never })).toMatchObject({
+      granted: 0,
+      skipped: 2,
+      // เก็บเหตุผลไว้ด้วย ไม่ใช่แค่จำนวน — ผู้เรียกต้องบอกแอดมินได้ว่าบอทปิดอยู่
+      skippedReasons: { BOT_DISABLED: 2 },
+    });
   });
 
   it("keeps going when one member fails or throws", async () => {
@@ -62,18 +67,29 @@ describe("granting TradingView access for a whole report import", () => {
 
   it("does nothing at all when nothing was approved", async () => {
     const grantOne = vi.fn();
-    expect(await autoGrantManyTradingView(db, [], { actorId: "a" }, { ...fast, grantOne: grantOne as never })).toEqual({ granted: 0, failed: 0, skipped: 0, notAttempted: 0 });
+    expect(await autoGrantManyTradingView(db, [], { actorId: "a" }, { ...fast, grantOne: grantOne as never })).toEqual({ granted: 0, failed: 0, skipped: 0, notAttempted: 0, skippedReasons: {} });
     expect(grantOne).not.toHaveBeenCalled();
   });
 });
 
 describe("describeBulkGrant", () => {
   it("stays silent when the bot did nothing worth saying", () => {
-    expect(describeBulkGrant({ granted: 0, failed: 0, skipped: 3, notAttempted: 0 })).toBe("");
+    expect(describeBulkGrant({ granted: 0, failed: 0, skipped: 3, notAttempted: 0, skippedReasons: { ALREADY_MARKED: 3 } })).toBe("");
+  });
+
+  it("says the bot is switched off or unconfigured instead of staying silent", () => {
+    const off = describeBulkGrant({ granted: 0, failed: 0, skipped: 2, notAttempted: 0, skippedReasons: { BOT_DISABLED: 2 } });
+    expect(off).toContain("บอท TradingView ไม่ทำงาน");
+    expect(off).toContain("2 ราย");
+    expect(describeBulkGrant({ granted: 0, failed: 0, skipped: 1, notAttempted: 0, skippedReasons: { NOT_CONFIGURED: 1 } })).toContain("บอท TradingView ไม่ทำงาน");
+  });
+
+  it("names how many members still have no TradingView username", () => {
+    expect(describeBulkGrant({ granted: 1, failed: 0, skipped: 2, notAttempted: 0, skippedReasons: { NO_USERNAME: 2 } })).toContain("2 รายยังไม่ได้กรอก");
   });
 
   it("tells the admin what was opened and what still needs a hand", () => {
-    const text = describeBulkGrant({ granted: 2, failed: 1, skipped: 0, notAttempted: 4 });
+    const text = describeBulkGrant({ granted: 2, failed: 1, skipped: 0, notAttempted: 4, skippedReasons: {} });
     expect(text).toContain("2 ราย");
     expect(text).toContain("เปิดไม่สำเร็จ 1 ราย");
     expect(text).toContain("ยังไม่ได้เปิดอีก 4 ราย");
