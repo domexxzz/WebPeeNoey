@@ -9,6 +9,7 @@ import { recordActionRefusal, requireAdmin } from "@/lib/admin/run-admin-action"
 import { adminErrorMessage, type AdminErrorCode } from "@/lib/admin/messages";
 import { extractReportEvidence, mergeReportEvidence, parseCsv } from "@/lib/broker-ib/report-import";
 import { approveQualifyingClaims, previewReportMatches, type EvidenceByBroker, type ReportMatchRow } from "@/lib/broker-ib/report-review";
+import { autoGrantManyTradingView, describeBulkGrant } from "@/lib/tradingview/grant-service";
 
 /** นำเข้ารายงานจาก Partner Portal → ดูผลก่อน (preview) → อนุมัติเฉพาะที่ผ่าน (approve) — ไฟล์ไม่ถูกเก็บ */
 
@@ -107,10 +108,23 @@ export async function importBrokerReportsAction(_previous: ReportImportState, fo
         console.error("[admin] ส่งอีเมลอนุมัติสิทธิ์ผ่าน IB (จากรายงาน) ไม่สำเร็จ", { orderNumber: row.orderNumber });
       }
     }
+    // เปิดสิทธิ์ TradingView ให้ทุกคนที่เพิ่งอนุมัติ (ถ้าเปิดสวิตช์ไว้) — ทีละคน มีหน่วงและงบเวลา
+    const grantSummary = await autoGrantManyTradingView(
+      prisma,
+      result.approved.map((row) => ({ userId: row.userId, orderNumber: row.orderNumber })),
+      { actorId: actor.id },
+    ).catch((error) => {
+      console.error("[admin] เปิดสิทธิ์ TradingView จากรายงานล้มเหลวแบบไม่คาดคิด", { actorId: actor.id, error });
+      return { granted: 0, failed: result.approved.length, skipped: 0, notAttempted: 0 };
+    });
+    const grantNote = describeBulkGrant(grantSummary);
+    // ถ้าบอทเปิดให้ครบแล้ว เหลือเตือนแค่ช่องทางที่ยังต้องทำมือ
+    const channelReminder = grantSummary.granted === result.approved.length && result.approved.length > 0 ? "Discord / Telegram" : "TradingView / Discord / Telegram";
+
     if (result.approved.length > 0 || result.failed.length > 0) {
       await sendAdminTelegram(
         `📥 นำเข้ารายงานโบรกเกอร์: อนุมัติ ${result.approved.length} คำขอ${result.failed.length ? `, อนุมัติไม่ได้ ${result.failed.length}` : ""}, รอตรวจเอง ${result.skipped.length}
-แอดมิน: ${actor.id}${emailFailures ? `\n⚠️ ส่งอีเมลอนุมัติไม่สำเร็จ ${emailFailures} ราย — แจ้งลูกค้าเอง` : ""}${result.approved.length ? "\nอย่าลืมเปิดสิทธิ์ TradingView / Discord / Telegram ให้คำขอที่อนุมัติ" : ""}`,
+แอดมิน: ${actor.id}${grantNote}${emailFailures ? `\n⚠️ ส่งอีเมลอนุมัติไม่สำเร็จ ${emailFailures} ราย — แจ้งลูกค้าเอง` : ""}${result.approved.length ? `\nอย่าลืมเปิดสิทธิ์ ${channelReminder} ให้คำขอที่อนุมัติ` : ""}`,
       );
     }
     revalidatePath("/admin");
@@ -121,7 +135,7 @@ export async function importBrokerReportsAction(_previous: ReportImportState, fo
       ...result.failed.map((row) => ({ ...row, outcome: "FAILED" as const, outcomeNote: adminErrorMessage(row.code as AdminErrorCode) })),
       ...result.skipped,
     ];
-    const message = `อนุมัติแล้ว ${result.approved.length} คำขอ${result.failed.length ? ` — อนุมัติไม่ได้ ${result.failed.length}` : ""} — รอตรวจเอง ${result.skipped.length}${emailFailures ? ` (ส่งอีเมลไม่สำเร็จ ${emailFailures} ราย — แจ้งลูกค้าเอง)` : ""}`;
+    const message = `อนุมัติแล้ว ${result.approved.length} คำขอ${result.failed.length ? ` — อนุมัติไม่ได้ ${result.failed.length}` : ""} — รอตรวจเอง ${result.skipped.length}${grantNote}${emailFailures ? ` (ส่งอีเมลไม่สำเร็จ ${emailFailures} ราย — แจ้งลูกค้าเอง)` : ""}`;
     return { status: "done", mode, message, files, rows };
   } catch (error) {
     console.error("[admin] importBrokerReports failed", { actorId: actor.id, error });

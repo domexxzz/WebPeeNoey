@@ -89,7 +89,8 @@ export async function getLatestReportImport(db: PrismaClient): Promise<LatestRep
 }
 
 export interface ApproveFromReportResult {
-  approved: (ReportMatchRow & { periodEnd: Date; isRenewal: boolean })[];
+  // userId: ให้ผู้เรียกสั่งบอทเปิดสิทธิ์ TradingView ต่อได้
+  approved: (ReportMatchRow & { periodEnd: Date; isRenewal: boolean; userId: string })[];
   /** ไม่ผ่านเงื่อนไขอัตโนมัติ — แอดมินตรวจเองในหน้าคำขอ */
   skipped: ReportMatchRow[];
   /** ผ่านเงื่อนไขแต่อนุมัติไม่ได้ (เช่น ถูกอนุมัติไปแล้ว, ยังไม่ถึงช่วงยื่น, ยื่นเอง) */
@@ -123,7 +124,7 @@ export async function approveQualifyingClaims(
         note: `${note}${row.emailChecked ? "" : " (รายงานไม่มีอีเมล — ไม่ได้เทียบอีเมล)"}`,
         now: input.now,
       });
-      if (approval.ok) result.approved.push({ ...row, periodEnd: approval.periodEnd, isRenewal: approval.isRenewal });
+      if (approval.ok) result.approved.push({ ...row, periodEnd: approval.periodEnd, isRenewal: approval.isRenewal, userId: approval.userId });
       else result.failed.push({ ...row, code: approval.code });
     } catch (error) {
       console.error("[broker-ib] อนุมัติจากรายงานล้มเหลว", { orderNumber: row.orderNumber, error });

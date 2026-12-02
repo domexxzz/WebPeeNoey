@@ -89,6 +89,72 @@ export async function autoGrantTradingView(
   return { status: "granted", username, alreadyHadAccess: !result.added };
 }
 
+export interface BulkGrantSummary {
+  granted: number;
+  failed: number;
+  /** บอทปิด/ไม่ได้ตั้งค่า/ไม่มีชื่อผู้ใช้ — ไม่ใช่ความผิดพลาด */
+  skipped: number;
+  /** หมดงบเวลาของรอบนี้ก่อนจะถึงคิว — ต้องเปิดสิทธิ์เองหรือรอรอบถัดไป */
+  notAttempted: number;
+}
+
+/** หน่วงระหว่างคน กันยิง TradingView ถี่เกินจนโดนจำกัดอัตรา */
+const BULK_DELAY_MS = 400;
+/** งบเวลาต่อการนำเข้าหนึ่งครั้ง — ต้องจบก่อน action หมดเวลา ที่เหลือรายงานว่ายังไม่ได้ทำ */
+const BULK_BUDGET_MS = 45_000;
+
+/**
+ * เปิดสิทธิ์ให้หลายคนหลังอนุมัติจากรายงานโบรกเกอร์
+ * ทำทีละคนตามลำดับ มีหน่วงและงบเวลา — คนที่ไม่ทันในรอบนี้ต้องถูกรายงาน ไม่ใช่เงียบหาย
+ */
+export async function autoGrantManyTradingView(
+  db: PrismaClient,
+  members: { userId: string; orderNumber: string }[],
+  input: { actorId: string },
+  deps: {
+    grantOne?: typeof autoGrantTradingView;
+    delayMs?: number;
+    budgetMs?: number;
+    now?: () => number;
+    sleep?: (ms: number) => Promise<void>;
+  } = {},
+): Promise<BulkGrantSummary> {
+  const grantOne = deps.grantOne ?? autoGrantTradingView;
+  const now = deps.now ?? Date.now;
+  const sleep = deps.sleep ?? ((ms: number) => new Promise((resolve) => setTimeout(resolve, ms)));
+  const delayMs = deps.delayMs ?? BULK_DELAY_MS;
+  const deadline = now() + (deps.budgetMs ?? BULK_BUDGET_MS);
+
+  const summary: BulkGrantSummary = { granted: 0, failed: 0, skipped: 0, notAttempted: 0 };
+  for (const [index, member] of members.entries()) {
+    if (now() >= deadline) {
+      summary.notAttempted = members.length - index;
+      break;
+    }
+    try {
+      const outcome = await grantOne(db, { userId: member.userId, actorId: input.actorId });
+      if (outcome.status === "granted") summary.granted++;
+      else if (outcome.status === "failed") summary.failed++;
+      else summary.skipped++;
+    } catch (error) {
+      // เปิดสิทธิ์คนเดียวพัง ต้องไม่ทำให้คนที่เหลือไม่ถูกเปิด
+      summary.failed++;
+      console.error("[tradingview] เปิดสิทธิ์จากรายงานไม่สำเร็จ", { orderNumber: member.orderNumber, error });
+    }
+    if (index < members.length - 1) await sleep(delayMs);
+  }
+  return summary;
+}
+
+/** ข้อความสรุปต่อท้ายผลการนำเข้า — ว่างไว้เมื่อไม่มีอะไรต้องบอก */
+export function describeBulkGrant(summary: BulkGrantSummary): string {
+  const parts: string[] = [];
+  if (summary.granted > 0) parts.push(`เปิดสิทธิ์ TradingView อัตโนมัติ ${summary.granted} ราย`);
+  if (summary.failed > 0) parts.push(`⚠️ เปิดไม่สำเร็จ ${summary.failed} ราย — ต้องเพิ่มชื่อเอง`);
+  if (summary.notAttempted > 0) parts.push(`⚠️ ยังไม่ได้เปิดอีก ${summary.notAttempted} ราย (หมดเวลาในรอบนี้)`);
+  return parts.length > 0 ? ` — ${parts.join(", ")}` : "";
+}
+
 /** บันทึกไว้เสมอว่าใครถูกเปิดสิทธิ์เมื่อไรและผลเป็นอย่างไร (CLAUDE.md ข้อ 6) */
 async function writeAudit(
   db: PrismaClient,
