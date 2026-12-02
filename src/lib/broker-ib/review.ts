@@ -22,7 +22,8 @@ export interface BrokerClaimChecks {
 }
 
 export type ApproveBrokerClaimResult =
-  | { ok: true; orderNumber: string; email: string; periodStart: Date; periodEnd: Date; isRenewal: boolean }
+  // userId: ให้ผู้เรียกเปิดสิทธิ์ TradingView อัตโนมัติต่อได้ (นอก transaction)
+  | { ok: true; orderNumber: string; userId: string; email: string; periodStart: Date; periodEnd: Date; isRenewal: boolean }
   | { ok: false; code: "ORDER_NOT_FOUND" | "NOT_PENDING_REVIEW" | "CHECKS_REQUIRED" | "SELF_APPROVAL" | "ACCOUNT_RELEASED" | "NOT_IN_RENEWAL_WINDOW" };
 
 export type RevokeBrokerAccessResult =
@@ -128,7 +129,7 @@ export async function approveBrokerClaim(
           periodEnd: period.end.toISOString(),
         },
       });
-      return { ok: true, orderNumber: order.orderNumber, email: order.user.email, periodStart: period.start, periodEnd: period.end, isRenewal };
+      return { ok: true, orderNumber: order.orderNumber, userId: order.userId, email: order.user.email, periodStart: period.start, periodEnd: period.end, isRenewal };
     },
     { timeout: TRANSACTION_TIMEOUT_MS },
   );

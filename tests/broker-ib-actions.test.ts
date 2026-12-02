@@ -8,6 +8,7 @@ import { updateBrokerIbSettings } from "@/lib/broker-ib/settings";
 import { BROKER_IB_OFFER_TAG } from "@/lib/broker-ib/public-offer";
 import { approveBrokerClaim, rejectBrokerClaim, releaseBrokerAccount, revokeBrokerAccess } from "@/lib/broker-ib/review";
 import { sendBrokerClaimApprovedEmail, sendBrokerClaimRejectedEmail } from "@/lib/email";
+import { autoGrantTradingView } from "@/lib/tradingview/grant-service";
 import {
   approveBrokerClaimAction,
   rejectBrokerClaimAction,
@@ -27,6 +28,10 @@ vi.mock("@/lib/notify/telegram", () => ({ sendAdminTelegram: vi.fn() }));
 vi.mock("@/lib/broker-ib/settings", () => ({ updateBrokerIbSettings: vi.fn() }));
 vi.mock("@/lib/broker-ib/review", () => ({ approveBrokerClaim: vi.fn(), rejectBrokerClaim: vi.fn(), revokeBrokerAccess: vi.fn(), releaseBrokerAccount: vi.fn() }));
 vi.mock("@/lib/email", () => ({ sendBrokerClaimApprovedEmail: vi.fn(), sendBrokerClaimRejectedEmail: vi.fn() }));
+vi.mock("@/lib/tradingview/grant-service", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/tradingview/grant-service")>()),
+  autoGrantTradingView: vi.fn(),
+}));
 
 const idle = { status: "idle" } as const;
 const form = (fields: Record<string, string>) => {
@@ -42,6 +47,8 @@ beforeEach(() => {
   vi.mocked(getAdminActor).mockResolvedValue({ id: "admin-1", email: "admin@example.com" });
   vi.mocked(sendBrokerClaimApprovedEmail).mockResolvedValue(true);
   vi.mocked(sendBrokerClaimRejectedEmail).mockResolvedValue(true);
+  // ค่าเริ่มต้น: บอทปิดอยู่ (เหมือน production ตอนยังไม่ตั้งค่า) — เทสต์ที่สนใจบอทตั้งค่าเอง
+  vi.mocked(autoGrantTradingView).mockResolvedValue({ status: "skipped", reason: "BOT_DISABLED" });
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
@@ -122,6 +129,7 @@ describe("broker IB admin actions: review", () => {
     vi.mocked(approveBrokerClaim).mockResolvedValue({
       ok: true,
       orderNumber: "IB-20261015-ABC123",
+      userId: "u1",
       email: "m@example.com",
       periodStart: new Date("2026-10-15T00:00:00Z"),
       periodEnd: new Date("2026-11-14T00:00:00Z"),
@@ -137,6 +145,62 @@ describe("broker IB admin actions: review", () => {
     expect(revalidatePath).toHaveBeenCalledWith("/admin/broker-claims/o1");
   });
 
+  // 2 ธ.ค. 2569: บอทเปิดสิทธิ์อัตโนมัติถูกต่อไว้กับคำสั่งซื้อจ่ายเงินเท่านั้น
+  // การอนุมัติ IB (ส่วนใหญ่ของระบบ) จึงไม่เคยเรียกบอทเลย — ลูกค้ารอสิทธิ์ทั้งที่อนุมัติแล้ว
+  it("asks the bot to open TradingView access for an approved IB claim", async () => {
+    vi.mocked(approveBrokerClaim).mockResolvedValue({
+      ok: true,
+      orderNumber: "IB-1",
+      userId: "u9",
+      email: "m@example.com",
+      periodStart: new Date(),
+      periodEnd: new Date("2026-12-09T00:00:00Z"),
+      isRenewal: true,
+    });
+    vi.mocked(autoGrantTradingView).mockResolvedValue({ status: "granted", username: "artzeto33", alreadyHadAccess: false });
+
+    const result = await approveBrokerClaimAction(idle, form({ orderId: "o1", checkUnderIb: "on", checkEmail: "on", checkQualifies: "on" }));
+
+    expect(autoGrantTradingView).toHaveBeenCalledWith(prisma, { userId: "u9", actorId: actor.id });
+    expect(result.status === "success" && result.message).toMatch(/artzeto33/);
+  });
+
+  it("still reports the approval when the bot fails, and keeps the manual reminder", async () => {
+    vi.mocked(approveBrokerClaim).mockResolvedValue({
+      ok: true,
+      orderNumber: "IB-1",
+      userId: "u9",
+      email: "m@example.com",
+      periodStart: new Date(),
+      periodEnd: new Date("2026-12-09T00:00:00Z"),
+      isRenewal: false,
+    });
+    vi.mocked(autoGrantTradingView).mockResolvedValue({ status: "failed", detail: "BLOCKED: 403" });
+
+    const result = await approveBrokerClaimAction(idle, form({ orderId: "o1", checkUnderIb: "on", checkEmail: "on", checkQualifies: "on" }));
+
+    expect(result.status).toBe("success");
+    expect(result.status === "success" && result.message).toMatch(/TradingView/);
+  });
+
+  it("never lets a crashing bot break the approval", async () => {
+    vi.mocked(approveBrokerClaim).mockResolvedValue({
+      ok: true,
+      orderNumber: "IB-1",
+      userId: "u9",
+      email: "m@example.com",
+      periodStart: new Date(),
+      periodEnd: new Date("2026-12-09T00:00:00Z"),
+      isRenewal: true,
+    });
+    vi.mocked(autoGrantTradingView).mockRejectedValue(new Error("boom"));
+
+    const result = await approveBrokerClaimAction(idle, form({ orderId: "o1", checkUnderIb: "on", checkEmail: "on", checkQualifies: "on" }));
+
+    expect(result.status).toBe("success");
+    expect(console.error).toHaveBeenCalled();
+  });
+
   it("passes unticked checks through so the service refuses them", async () => {
     vi.mocked(approveBrokerClaim).mockResolvedValue({ ok: false, code: "CHECKS_REQUIRED" });
     const result = await approveBrokerClaimAction(idle, form({ orderId: "o1", checkUnderIb: "on" }));
@@ -146,7 +210,7 @@ describe("broker IB admin actions: review", () => {
   });
 
   it("tells the admin to inform the member when the approval email fails", async () => {
-    vi.mocked(approveBrokerClaim).mockResolvedValue({ ok: true, orderNumber: "IB-1", email: "m@example.com", periodStart: new Date(), periodEnd: new Date(), isRenewal: true });
+    vi.mocked(approveBrokerClaim).mockResolvedValue({ ok: true, orderNumber: "IB-1", userId: "u1", email: "m@example.com", periodStart: new Date(), periodEnd: new Date(), isRenewal: true });
     vi.mocked(sendBrokerClaimApprovedEmail).mockResolvedValue(false);
     const result = await approveBrokerClaimAction(idle, form({ orderId: "o1", checkUnderIb: "on", checkEmail: "on", checkQualifies: "on" }));
     expect(result.status === "success" && result.message).toMatch(/ส่งอีเมลไม่สำเร็จ/);

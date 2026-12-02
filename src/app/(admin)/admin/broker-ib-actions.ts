@@ -11,6 +11,7 @@ import { updateBrokerIbSettings } from "@/lib/broker-ib/settings";
 import { BROKER_IB_OFFER_TAG } from "@/lib/broker-ib/public-offer";
 import { approveBrokerClaim, rejectBrokerClaim, releaseBrokerAccount, revokeBrokerAccess } from "@/lib/broker-ib/review";
 import { buildIbSettingsChangedMessage } from "@/lib/broker-ib/notification";
+import { autoGrantTradingView, describeGrantOutcome } from "@/lib/tradingview/grant-service";
 
 /** server action หลังบ้านของสิทธิ์ผ่าน IB โบรกเกอร์ (ตรวจสิทธิ์แอดมินจาก DB ทุกครั้งผ่าน runAdminAction) */
 
@@ -58,9 +59,20 @@ export async function approveBrokerClaimAction(_previous: AdminActionState, form
 
     const sent = await sendBrokerClaimApprovedEmail(result.email, { orderNumber: result.orderNumber, periodEnd: result.periodEnd, isRenewal: result.isRenewal });
     if (!sent) console.error("[admin] ส่งอีเมลอนุมัติสิทธิ์ผ่าน IB ไม่สำเร็จ", { orderNumber: result.orderNumber });
+
+    // เปิดสิทธิ์ TradingView อัตโนมัติเหมือนทางคำสั่งซื้อจ่ายเงิน (ถ้าเปิดสวิตช์ไว้)
+    // ทำนอก transaction และห้ามทำให้ผลอนุมัติพัง — คำขอ IB คือการอนุมัติส่วนใหญ่ของระบบ
+    const grantOutcome = result.userId // เทสต์เก่าจำลองผลลัพธ์ไว้โดยไม่มีฟิลด์นี้
+      ? await autoGrantTradingView(prisma, { userId: result.userId, actorId: actor.id }).catch((error) => {
+          console.error("[admin] เปิดสิทธิ์ TradingView อัตโนมัติล้มเหลวแบบไม่คาดคิด", { orderId, error });
+          return { status: "failed", detail: "ข้อผิดพลาดที่ไม่คาดคิด" } as const;
+        })
+      : ({ status: "skipped", reason: "NO_SUBSCRIPTION" } as const);
+
     refreshClaim(orderId);
+    const manualReminder = grantOutcome.status === "granted" ? " — อย่าลืมเปิดสิทธิ์ Discord / Telegram ในแผงด้านล่าง" : " — อย่าลืมเปิดสิทธิ์ TradingView / Discord / Telegram ในแผงด้านล่าง";
     return done(
-      `อนุมัติ ${result.orderNumber} แล้ว — สิทธิ์ถึง ${formatDate(result.periodEnd)}${result.isRenewal ? "" : " — อย่าลืมเปิดสิทธิ์ TradingView / Discord / Telegram ในแผงด้านล่าง"}${sent ? "" : " (ส่งอีเมลไม่สำเร็จ — แจ้งลูกค้าเอง)"}`,
+      `อนุมัติ ${result.orderNumber} แล้ว — สิทธิ์ถึง ${formatDate(result.periodEnd)}${result.isRenewal ? "" : manualReminder}${describeGrantOutcome(grantOutcome)}${sent ? "" : " (ส่งอีเมลไม่สำเร็จ — แจ้งลูกค้าเอง)"}`,
     );
   });
 }

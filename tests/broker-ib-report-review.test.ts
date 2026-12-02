@@ -21,9 +21,9 @@ describe("Approving from a report keeps going when one claim fails unexpectedly"
       auditLog: { create: auditCreate },
     };
     vi.mocked(approveBrokerClaim)
-      .mockResolvedValueOnce({ ok: true, orderNumber: "IB-a", email: "a@example.com", periodStart: new Date(), periodEnd: new Date(), isRenewal: false })
+      .mockResolvedValueOnce({ ok: true, orderNumber: "IB-a", userId: "ua", email: "a@example.com", periodStart: new Date(), periodEnd: new Date(), isRenewal: false })
       .mockRejectedValueOnce(new Error("deadlock detected"))
-      .mockResolvedValueOnce({ ok: true, orderNumber: "IB-c", email: "c@example.com", periodStart: new Date(), periodEnd: new Date(), isRenewal: false });
+      .mockResolvedValueOnce({ ok: true, orderNumber: "IB-c", userId: "uc", email: "c@example.com", periodStart: new Date(), periodEnd: new Date(), isRenewal: false });
     const deposit = { emails: [], depositUsd: 500 };
 
     const result = await approveQualifyingClaims(db as never, {
